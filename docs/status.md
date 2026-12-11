@@ -30,6 +30,10 @@ checked on Windows or Linux, the frontend has not been built, and the Docker ima
   Tests: `agent/tests/test_ransomware.py`.
 - **`GET /api/system/status` now requires a signed-in user.** `GET /api/health` stays public and returns only `ok`.
   Tests: `tests/test_system_status.py`.
+- **Rate limits behind the dashboard proxy** now apply per real client instead of one shared limit. nginx forwards
+  `X-Forwarded-For`, the dashboard container has a fixed address, and the backend trusts the header only from that
+  address. Tests: `tests/test_rate_limit_proxy.py`. This relies on uvicorn's proxy-header handling and on the pinned
+  subnet `172.31.77.0/24`, neither of which has been exercised.
 
 ## Known issues still open
 
@@ -39,7 +43,7 @@ checked on Windows or Linux, the frontend has not been built, and the Docker ima
 3. **Policies stored in the backend are not pulled by agents.** Agents read their local YAML policy.
 4. **Central file records exist only for files that produced events.** The dashboard cannot show untouched files or canaries.
 5. **`SECRET_KEY` is read but unused.** Tokens are random and stored hashed; a missing value only logs a warning.
-6. **Rate limiting** is in memory, per process, and keyed by client address (all clients share one address behind a proxy).
+6. **Rate limits are in memory and per process,** so they are not shared between multiple server workers.
 7. **Schema is created with `create_all`;** there are no migrations.
 
 ## Testing strategy
@@ -60,6 +64,7 @@ checked on Windows or Linux, the frontend has not been built, and the Docker ima
 - [ ] `pytest --cov` runs for both suites; record the coverage figures
 - [ ] `docker compose up --build` starts all three services healthy
 - [ ] Dashboard login works and every page loads against real data
+- [ ] From two different browsers or machines, failed logins through the dashboard are limited separately
 - [ ] Register an agent, run the five-step demo, and see the incident in the dashboard
 - [ ] Offline test: stop the backend, generate an incident, restart the backend, confirm delivery without duplicates
 - [ ] Baseline tamper test: edit a manifest and confirm `BASELINE AUTHENTICATION FAILED`
@@ -70,5 +75,5 @@ checked on Windows or Linux, the frontend has not been built, and the Docker ima
 
 - Agent pulls policy and executes approved remote jobs.
 - Auditd and Sysmon integration for canary read detection.
-- TLS termination in the Compose deployment; per-user rate limits; refresh tokens.
+- TLS termination in the Compose deployment; shared rate-limit storage for multiple workers; refresh tokens.
 - Optional, non-authoritative anomaly detector clearly separated from the deterministic rules.

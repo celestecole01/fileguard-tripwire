@@ -32,6 +32,9 @@ services:
       BOOTSTRAP_ADMIN_USER: ${BOOTSTRAP_ADMIN_USER:-admin}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?set BOOTSTRAP_ADMIN_PASSWORD in .env}
       CORS_ORIGINS: http://localhost:5173
+      # Uvicorn only believes X-Forwarded-For from these peers. This is the dashboard container's fixed address
+      # below; if you add your own reverse proxy in front of the backend, append its address (comma separated).
+      FORWARDED_ALLOW_IPS: 172.31.77.10
     ports:
       - "${BACKEND_BIND:-127.0.0.1}:8000:8000"
     networks: [data, web]
@@ -44,12 +47,19 @@ services:
         condition: service_healthy
     ports:
       - "${FRONTEND_BIND:-127.0.0.1}:5173:8080"
-    networks: [web]
+    networks:
+      web:
+        ipv4_address: 172.31.77.10
 
 networks:
   data:
     internal: true
-  web: {}
+  web:
+    # Pinned so the dashboard container has a known address that the backend can trust.
+    # If 172.31.77.0/24 collides with a network you use, change the subnet, the address above and FORWARDED_ALLOW_IPS together.
+    ipam:
+      config:
+        - subnet: 172.31.77.0/24
 
 volumes:
   pgdata: {}

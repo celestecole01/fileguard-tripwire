@@ -40,8 +40,17 @@ and open http://localhost:5173.
    `fileguard watch`.
 5. In the dashboard, check **Endpoints** shows each host as online. Revoke a lost machine or rotate a token there.
 
-Behind a reverse proxy the backend sees the proxy's address for every client, so the per-address login and ingestion
-rate limits then apply to everyone together. Rate limits are in memory and per process.
+### Rate limits and proxies
+
+Login attempts (10 per minute) and event ingestion (300 per minute) are limited per client address. In the Compose
+setup the dashboard's nginx container has the fixed address `172.31.77.10`, nginx sends `X-Forwarded-For`, and the
+backend trusts that header only from that address (`FORWARDED_ALLOW_IPS` in `docker-compose.yml`), so each browser
+is limited separately. Agents connect to the backend directly and are limited by their own addresses.
+
+If you add your own TLS reverse proxy in front of the backend, append its address to `FORWARDED_ALLOW_IPS` (comma
+separated) and make sure it sets `X-Forwarded-For`. Otherwise every client appears to come from the proxy and shares one
+limit. Never list an address that untrusted machines can send from. Limits are kept in memory per process, which suits
+the single-worker setup used here.
 
 ## Troubleshooting
 
@@ -54,6 +63,7 @@ rate limits then apply to everyone together. Rate limits are in memory and per p
 | `registration failed: HTTP 409` | Already registered. Rotate the token from the dashboard instead. |
 | `registration failed: HTTP 503` | The backend has no `ENROLLMENT_KEY`. |
 | Compose says to set a variable | Fill the empty value in `.env`. |
+| Compose reports a network or address conflict | `172.31.77.0/24` is in use. Change the subnet, the frontend address and `FORWARDED_ALLOW_IPS` together. |
 | Cannot sign in | The first admin is created only when no users exist and `BOOTSTRAP_ADMIN_PASSWORD` is set. Check `docker compose logs backend`. |
 | Dashboard shows `Backend: unreachable` | Backend not running, wrong port, or the proxy target is wrong. |
 | HTTP 429 | Rate limit hit. Wait a minute. |

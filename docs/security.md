@@ -9,6 +9,8 @@
 - Roles are enforced by the backend on every request: viewer (read), analyst (acknowledge, investigate), admin (everything).
 - The only unauthenticated routes are `GET /api/health` (returns just `ok`), agent registration (needs the enrollment
   key) and login. Detailed status at `GET /api/system/status` requires a signed-in user.
+- Login and ingestion are rate limited per client address. Behind the bundled dashboard proxy the real client address
+  comes from `X-Forwarded-For`, trusted only from the proxy container; untrusted peers cannot forge it.
 - Agent events are validated for schema, path safety (no absolute paths or `..`), hash format and timestamp range, and
   bound to the authenticated agent. Request bodies over 2 MB are rejected.
 - Out-of-order event delivery cannot lower an incident's severity or overwrite newer file state.
@@ -41,5 +43,6 @@
 - **Simulator metrics are not real-world performance.** Reports carry that disclaimer.
 - **Session tokens are kept in `sessionStorage`**, readable by script running in the page; the dashboard escapes all
   output and sends a restrictive content security policy through its nginx container.
-- **Rate limits are in memory, per process, and keyed by client address.**
+- **Rate limits are in memory and per process.** They are not shared between multiple server workers.
+- **A TLS reverse proxy you add yourself must be listed in `FORWARDED_ALLOW_IPS`**, or clients behind it share one limit.
 - **No TLS is configured by this project.**
