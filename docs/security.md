@@ -7,8 +7,11 @@
 - A changed file never becomes trusted automatically. Approval needs an explicit command, a reason, and is audited.
 - Dashboard passwords use Argon2id. Session and agent tokens are random; only their SHA-256 hashes are stored.
 - Roles are enforced by the backend on every request: viewer (read), analyst (acknowledge, investigate), admin (everything).
+- The only unauthenticated routes are `GET /api/health` (returns just `ok`), agent registration (needs the enrollment
+  key) and login. Detailed status at `GET /api/system/status` requires a signed-in user.
 - Agent events are validated for schema, path safety (no absolute paths or `..`), hash format and timestamp range, and
   bound to the authenticated agent. Request bodies over 2 MB are rejected.
+- Out-of-order event delivery cannot lower an incident's severity or overwrite newer file state.
 - Audit records on both agent and backend form hash chains, so edits and deletions are detectable.
 - Original file contents are never uploaded. Paths are relative to the monitored root.
 - Symlinks are not followed during scans or hashing, and policy roots such as `/`, `/etc` and `C:\Windows` are rejected.
@@ -40,4 +43,3 @@
   output and sends a restrictive content security policy through its nginx container.
 - **Rate limits are in memory, per process, and keyed by client address.**
 - **No TLS is configured by this project.**
-- **`GET /api/system/status` is unauthenticated** and reveals the database engine name and API version.

@@ -20,21 +20,27 @@ checked on Windows or Linux, the frontend has not been built, and the Docker ima
 | Optional: Isolation Forest anomaly module | Not implemented |
 | Alembic migrations, `package-lock.json` | Intentionally not created |
 
-## Known issues found while reviewing the code
+## Fixed after review (fixes are also unexecuted)
 
-1. **Out-of-order delivery can lower an incident's severity.** The backend overwrites an incident's severity and score
-   with whichever event arrives last. A retry that delivers older events after newer ones can downgrade a CRITICAL
-   incident. Fix: keep the maximum, or compare event times.
-2. **`mass_modify_dirs` has no effect.** The detector requires only one directory; the value appears in the detail text.
-3. **Evaluation default hides LOW alerts.** Single-file tampering and deletion score LOW and count as misses unless
+- **Out-of-order delivery** can no longer lower an incident's severity or overwrite newer file state. The incident
+  keeps its highest risk score and earliest start. This assumes an incident's risk only grows as indicators accumulate.
+  Tests: `tests/test_ingest_ordering.py`.
+- **`mass_modify_dirs` is now enforced.** `mass_modification` needs both the file count and the directory count. The
+  example policy sets it to 1, so single-folder attacks are still detected; a local policy with 2 needs two directories.
+  Tests: `agent/tests/test_ransomware.py`.
+- **`GET /api/system/status` now requires a signed-in user.** `GET /api/health` stays public and returns only `ok`.
+  Tests: `tests/test_system_status.py`.
+
+## Known issues still open
+
+1. **Evaluation default hides LOW alerts.** Single-file tampering and deletion score LOW and count as misses unless
    `--min-severity LOW` is used.
-4. **Remote jobs are not executed.** Scan, verify and approve requests from the dashboard are recorded and audited only.
-5. **Policies stored in the backend are not pulled by agents.** Agents read their local YAML policy.
-6. **Central file records exist only for files that produced events.** The dashboard cannot show untouched files or canaries.
-7. **`SECRET_KEY` is read but unused.** Tokens are random and stored hashed; a missing value only logs a warning.
-8. **Rate limiting** is in memory, per process, and keyed by client address (all clients share one address behind a proxy).
-9. **`GET /api/system/status` is unauthenticated.**
-10. **Schema is created with `create_all`;** there are no migrations.
+2. **Remote jobs are not executed.** Scan, verify and approve requests from the dashboard are recorded and audited only.
+3. **Policies stored in the backend are not pulled by agents.** Agents read their local YAML policy.
+4. **Central file records exist only for files that produced events.** The dashboard cannot show untouched files or canaries.
+5. **`SECRET_KEY` is read but unused.** Tokens are random and stored hashed; a missing value only logs a warning.
+6. **Rate limiting** is in memory, per process, and keyed by client address (all clients share one address behind a proxy).
+7. **Schema is created with `create_all`;** there are no migrations.
 
 ## Testing strategy
 
@@ -58,12 +64,11 @@ checked on Windows or Linux, the frontend has not been built, and the Docker ima
 - [ ] Offline test: stop the backend, generate an incident, restart the backend, confirm delivery without duplicates
 - [ ] Baseline tamper test: edit a manifest and confirm `BASELINE AUTHENTICATION FAILED`
 - [ ] Run the evaluation and benchmark scripts and keep their reports
-- [ ] Resolve or consciously accept each known issue above
+- [ ] Resolve or consciously accept each open issue above
 
 ## Future enhancements
 
 - Agent pulls policy and executes approved remote jobs.
 - Auditd and Sysmon integration for canary read detection.
-- Severity merge by maximum and event time in the backend.
 - TLS termination in the Compose deployment; per-user rate limits; refresh tokens.
 - Optional, non-authoritative anomaly detector clearly separated from the deterministic rules.

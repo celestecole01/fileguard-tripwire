@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from . import models
 from .config import settings
 from .database import Base, SessionLocal, engine
+from .dependencies import require_role
 from .routers import agents, alerts, auth, events, files, incidents, jobs, metrics, policies
 from .security import audit, hash_password
 
@@ -52,11 +53,13 @@ for r in (auth, agents, files, events, alerts, incidents, metrics, policies, job
 
 @app.get("/api/health", tags=["system"])
 def health():
+    """Public liveness probe (used by Docker and the dashboard). Reveals nothing beyond 'ok'."""
     return {"status": "ok"}
 
 
 @app.get("/api/system/status", tags=["system"])
-def system_status():
+def system_status(_: models.User = Depends(require_role("viewer"))):
+    """Detailed status for signed-in dashboard users only."""
     with SessionLocal() as db:
         db.execute(select(1))
     return {"status": "ok", "database": engine.dialect.name, "version": app.version}
