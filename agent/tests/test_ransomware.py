@@ -13,7 +13,7 @@ KNOWN = {"txt", "docx", "pdf"}
 
 
 def detector():
-    return RansomwareDetector(30, 10, 2, 8, 5, KNOWN)
+    return RansomwareDetector(30, 10, 1, 8, 5, KNOWN)
 
 
 def names(inds):
@@ -67,6 +67,16 @@ def test_mass_modification_threshold():
     assert "mass_modification" not in names(out)
     out = d.add(Op(T0 + 9, "modified", "f9.txt", ""))
     assert "mass_modification" in names(out)
+
+
+def test_mass_modification_honours_directory_spread_setting():
+    d = RansomwareDetector(30, 10, 2, 8, 5, KNOWN)
+    out = []
+    for i in range(10):
+        out = d.add(Op(T0 + i, "modified", f"f{i}.txt", ""))
+    assert "mass_modification" not in names(out)          # 10 files but only one directory
+    out = d.add(Op(T0 + 10, "modified", "sub/f10.txt", "sub"))
+    assert "mass_modification" in names(out)              # second directory reached
 
 
 def test_same_file_repeated_does_not_count_as_mass():

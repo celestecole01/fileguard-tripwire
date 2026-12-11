@@ -44,9 +44,11 @@ class RansomwareDetector:
         out: list[Indicator] = []
         mods = {o.path: o for o in self.ops if o.kind == "modified"}
         dirs = {o.directory for o in mods.values()}
-        if len(mods) >= self.mod_files and len(dirs) >= 1:
+        # Both thresholds must be met: enough distinct files AND at least mod_dirs distinct directories.
+        if len(mods) >= self.mod_files and len(dirs) >= self.mod_dirs:
             out.append(Indicator("mass_modification", len(mods), self.mod_files, sorted(mods),
-                                 f"{len(mods)} distinct files in {len(dirs)} dirs (dir threshold {self.mod_dirs})"))
+                                 f"{len(mods)} distinct files in {len(dirs)} dir(s); policy requires at least "
+                                 f"{self.mod_files} files in {self.mod_dirs} dir(s)"))
         ren = {o.path: o for o in self.ops if o.kind == "renamed"}
         if len(ren) >= self.rename_files:
             out.append(Indicator("mass_rename", len(ren), self.rename_files, sorted(ren)))

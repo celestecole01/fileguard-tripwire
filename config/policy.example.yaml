@@ -16,7 +16,7 @@ monitoring:
 detection:
   window_seconds: 30
   mass_modify_files: 10
-  mass_modify_dirs: 2
+  mass_modify_dirs: 1      # minimum distinct directories; 1 also catches an attack confined to one folder
   mass_rename_files: 8
   mass_delete_files: 5
   entropy_threshold: 7.5
