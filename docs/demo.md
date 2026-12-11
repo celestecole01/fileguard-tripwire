@@ -80,13 +80,32 @@ python scripts/evaluate_detection.py --report data/reports/report.json
 
 - **Evaluation unit:** one simulator run (consecutive operations of one scenario).
 - **Positive class:** a run containing at least one operation labelled malicious.
-- **Predicted positive:** an incident of at least `--min-severity` (default MEDIUM) starting inside the run window plus a grace period.
+- **Predicted positive:** an incident of at least `--min-severity` (default LOW, so any incident) starting inside the
+  run window plus a grace period.
 - **Latency:** first matching incident time minus first malicious operation time.
-- Because single tampering and single deletion score LOW, they count as misses at the default MEDIUM filter. Use
-  `--min-severity LOW` to include them, and say which setting you used.
 
-Outputs: `data/reports/evaluation.json`, `.csv` and `.html` with timestamps, version, OS and configuration. They are
-labelled as controlled-simulation metrics.
+### Choosing the severity threshold
+
+The threshold changes the question being asked, so report it with every result. Each output records it in the
+metadata, the summary and every per-run row.
+
+- `LOW` (default) asks: did the agent flag the activity at all? Single-file tampering and deletion, which score LOW,
+  count as detections. Benign runs that modify or delete existing baseline files also raise LOW incidents, so they
+  count as false positives at this threshold by design.
+- `MEDIUM` and above ask: was the activity flagged at a severity that warrants urgent attention? LOW-only runs count
+  as misses.
+
+To report both views, run them into separate directories so neither overwrites the other, and do not compare metrics
+across thresholds as if they were the same experiment:
+
+```bash
+python scripts/evaluate_detection.py --report data/reports/report.json --min-severity LOW --out data/reports/eval_low
+python scripts/evaluate_detection.py --report data/reports/report.json --min-severity MEDIUM --out data/reports/eval_medium
+```
+
+Outputs in each directory: `evaluation.json`, `.csv` and `.html` with timestamps, version, OS and configuration. They
+are labelled as controlled-simulation metrics. Reports produced before the default changed used MEDIUM; compare them
+only with an explicit `--min-severity MEDIUM` run.
 
 ### Metric definitions
 

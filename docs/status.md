@@ -34,17 +34,19 @@ checked on Windows or Linux, the frontend has not been built, and the Docker ima
   `X-Forwarded-For`, the dashboard container has a fixed address, and the backend trusts the header only from that
   address. Tests: `tests/test_rate_limit_proxy.py`. This relies on uvicorn's proxy-header handling and on the pinned
   subnet `172.31.77.0/24`, neither of which has been exercised.
+- **Dashboard job controls** are labelled as record-only requests: they store an audited request and never run
+  anything on an endpoint or change a baseline.
+- **Evaluation threshold** now defaults to LOW, so LOW incidents count as detections, and every result row records the
+  threshold used. Use `--min-severity MEDIUM` to reproduce the earlier behaviour. Tests: `tests/test_evaluation_threshold.py`.
 
 ## Known issues still open
 
-1. **Evaluation default hides LOW alerts.** Single-file tampering and deletion score LOW and count as misses unless
-   `--min-severity LOW` is used.
-2. **Remote jobs are not executed.** Scan, verify and approve requests from the dashboard are recorded and audited only.
-3. **Policies stored in the backend are not pulled by agents.** Agents read their local YAML policy.
-4. **Central file records exist only for files that produced events.** The dashboard cannot show untouched files or canaries.
-5. **`SECRET_KEY` is read but unused.** Tokens are random and stored hashed; a missing value only logs a warning.
-6. **Rate limits are in memory and per process,** so they are not shared between multiple server workers.
-7. **Schema is created with `create_all`;** there are no migrations.
+1. **Remote jobs are not executed.** The dashboard only records requests; actions are taken with the agent CLI.
+2. **Policies stored in the backend are not pulled by agents.** Agents read their local YAML policy.
+3. **Central file records exist only for files that produced events.** The dashboard cannot show untouched files or canaries.
+4. **`SECRET_KEY` is read but unused.** Tokens are random and stored hashed; a missing value only logs a warning.
+5. **Rate limits are in memory and per process,** so they are not shared between multiple server workers.
+6. **Schema is created with `create_all`;** there are no migrations.
 
 ## Testing strategy
 
@@ -68,7 +70,8 @@ checked on Windows or Linux, the frontend has not been built, and the Docker ima
 - [ ] Register an agent, run the five-step demo, and see the incident in the dashboard
 - [ ] Offline test: stop the backend, generate an incident, restart the backend, confirm delivery without duplicates
 - [ ] Baseline tamper test: edit a manifest and confirm `BASELINE AUTHENTICATION FAILED`
-- [ ] Run the evaluation and benchmark scripts and keep their reports
+- [ ] Run the evaluation at LOW and at MEDIUM and keep both reports
+- [ ] Run the benchmark script and keep its report
 - [ ] Resolve or consciously accept each open issue above
 
 ## Future enhancements

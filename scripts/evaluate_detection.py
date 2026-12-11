@@ -3,8 +3,13 @@
 
 Evaluation unit: one simulator run (contiguous rows of one scenario; a gap > --gap seconds starts a new run).
 Positive class: run containing >=1 operation labelled 'malicious'.
-Predicted positive: >=1 agent incident whose first_ts lies in [run_start - 1s, run_end + --grace s].
+Predicted positive: >=1 agent incident of at least --min-severity whose first_ts lies in
+[run_start - 1s, run_end + --grace s].
 Latency: first matching incident first_ts minus first malicious operation timestamp.
+
+--min-severity defaults to LOW, so the default question is 'did the agent flag the activity at all?'. Use MEDIUM or
+higher to ask whether it was flagged at a severity that warrants urgent attention. Results at different thresholds
+are not comparable; the threshold is recorded in the metadata, the summary and every per-run row.
 """
 from __future__ import annotations
 import argparse
@@ -51,12 +56,13 @@ def evaluate(runs: list[dict], incidents: list[dict], grace: float, min_sev: str
         else:
             tn += 1
         details.append({"run": run["id"], "scenario": run["scenario"], "actual": run["positive"], "predicted": pred,
-                        "latency_s": round(hits[0] - run["first_malicious"], 3) if pred and run["positive"] else None})
+                        "latency_s": round(hits[0] - run["first_malicious"], 3) if pred and run["positive"] else None,
+                        "min_severity": min_sev})
     prec = tp / (tp + fp) if tp + fp else None
     rec = tp / (tp + fn) if tp + fn else None
     f1 = 2 * prec * rec / (prec + rec) if prec and rec else None
-    return {"TP": tp, "FP": fp, "TN": tn, "FN": fn, "precision": prec, "recall": rec, "f1": f1,
-            "false_positive_rate": fp / (fp + tn) if fp + tn else None,
+    return {"min_severity": min_sev, "TP": tp, "FP": fp, "TN": tn, "FN": fn, "precision": prec, "recall": rec,
+            "f1": f1, "false_positive_rate": fp / (fp + tn) if fp + tn else None,
             "mean_detection_latency_s": statistics.mean(lat) if lat else None,
             "max_detection_latency_s": max(lat) if lat else None, "runs": details}
 
@@ -65,7 +71,7 @@ def write_reports(res: dict, meta: dict, out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     (out / "evaluation.json").write_text(json.dumps({"meta": meta, "results": res}, indent=2))
     with open(out / "evaluation.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["run", "scenario", "actual", "predicted", "latency_s"])
+        w = csv.DictWriter(f, fieldnames=["run", "scenario", "actual", "predicted", "latency_s", "min_severity"])
         w.writeheader()
         w.writerows(res["runs"])
     rows = "".join(f"<tr><td>{r['run']}</td><td>{r['scenario']}</td><td>{r['actual']}</td><td>{r['predicted']}</td>"
@@ -85,7 +91,9 @@ def main() -> None:
     ap.add_argument("--out", default="data/reports")
     ap.add_argument("--gap", type=float, default=30.0)
     ap.add_argument("--grace", type=float, default=35.0)
-    ap.add_argument("--min-severity", default="MEDIUM", choices=["LOW", "MEDIUM", "HIGH", "CRITICAL"])
+    ap.add_argument("--min-severity", default="LOW", choices=["LOW", "MEDIUM", "HIGH", "CRITICAL"],
+                    help="lowest incident severity that counts as a detection (default LOW: any incident); "
+                         "results at different thresholds are not comparable")
     a = ap.parse_args()
     runs = load_runs(Path(a.sim_log), a.gap)
     if len(runs) < 2 or not any(r["positive"] for r in runs) or all(r["positive"] for r in runs):
