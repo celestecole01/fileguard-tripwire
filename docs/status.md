@@ -38,15 +38,18 @@ checked on Windows or Linux, the frontend has not been built, and the Docker ima
   anything on an endpoint or change a baseline.
 - **Evaluation threshold** now defaults to LOW, so LOW incidents count as detections, and every result row records the
   threshold used. Use `--min-severity MEDIUM` to reproduce the earlier behaviour. Tests: `tests/test_evaluation_threshold.py`.
+- **The unused `SECRET_KEY` setting was removed.** Tokens are random and stored hashed and passwords use Argon2id, so
+  no signing key exists to configure. A `SECRET_KEY` left in an environment is ignored. The backend no longer logs the
+  misleading 'ephemeral key' warning. No other module was found to read it; the existing test suite would expose a
+  missed reference at startup.
 
 ## Known issues still open
 
 1. **Remote jobs are not executed.** The dashboard only records requests; actions are taken with the agent CLI.
 2. **Policies stored in the backend are not pulled by agents.** Agents read their local YAML policy.
 3. **Central file records exist only for files that produced events.** The dashboard cannot show untouched files or canaries.
-4. **`SECRET_KEY` is read but unused.** Tokens are random and stored hashed; a missing value only logs a warning.
-5. **Rate limits are in memory and per process,** so they are not shared between multiple server workers.
-6. **Schema is created with `create_all`;** there are no migrations.
+4. **Rate limits are in memory and per process,** so they are not shared between multiple server workers.
+5. **Schema is created with `create_all`;** there are no migrations.
 
 ## Testing strategy
 

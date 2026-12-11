@@ -17,7 +17,6 @@ ROOT = Path(__file__).resolve().parents[1]
 _TMP = Path(tempfile.mkdtemp(prefix="fg_backend_test_"))
 ADMIN_USER, ADMIN_PASSWORD, ENROLLMENT_KEY = "admin", "Test-Admin-Pass-123", "test-enrollment-key"
 os.environ["DATABASE_URL"] = "sqlite:///" + (_TMP / "test.db").as_posix()
-os.environ["SECRET_KEY"] = "test-secret-key-not-for-production"
 os.environ["ENROLLMENT_KEY"] = ENROLLMENT_KEY
 os.environ["BOOTSTRAP_ADMIN_USER"] = ADMIN_USER
 os.environ["BOOTSTRAP_ADMIN_PASSWORD"] = ADMIN_PASSWORD

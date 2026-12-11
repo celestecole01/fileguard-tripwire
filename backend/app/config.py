@@ -1,17 +1,16 @@
-"""Backend settings from environment variables. No secrets are hardcoded."""
-from __future__ import annotations
-import logging
-import os
-import secrets
-from dataclasses import dataclass
+"""Backend settings from environment variables. No secrets are hardcoded.
 
-log = logging.getLogger("fileguard.backend")
+Sessions and agent tokens are random values stored only as SHA-256 hashes, and passwords use Argon2id, so no
+application signing key is needed.
+"""
+from __future__ import annotations
+import os
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
 class Settings:
     database_url: str
-    secret_key: str
     enrollment_key: str
     bootstrap_admin_user: str
     bootstrap_admin_password: str
@@ -21,13 +20,8 @@ class Settings:
 
 
 def load() -> Settings:
-    key = os.environ.get("SECRET_KEY", "")
-    if not key:
-        key = secrets.token_hex(32)
-        log.warning("SECRET_KEY not set; using an ephemeral key for this process")
     return Settings(
         database_url=os.environ.get("DATABASE_URL", "sqlite:///./data/backend.db"),
-        secret_key=key,
         enrollment_key=os.environ.get("ENROLLMENT_KEY", ""),
         bootstrap_admin_user=os.environ.get("BOOTSTRAP_ADMIN_USER", "admin"),
         bootstrap_admin_password=os.environ.get("BOOTSTRAP_ADMIN_PASSWORD", ""),
