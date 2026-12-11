@@ -8,9 +8,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 
-from . import models
+from . import dbtools, models
 from .config import settings
-from .database import Base, SessionLocal, engine
+from .database import SessionLocal, engine
 from .dependencies import require_role
 from .routers import agents, alerts, auth, events, files, incidents, jobs, metrics, policies
 from .security import audit, hash_password
@@ -21,7 +21,9 @@ log = logging.getLogger("fileguard.backend")
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    Base.metadata.create_all(engine)
+    if not dbtools.is_at_head(settings.database_url):
+        raise RuntimeError("the database is not at the latest migration revision; "
+                           "run `python -m app.dbtools status` and then `python -m app.dbtools migrate`")
     with SessionLocal() as db:
         if db.scalar(select(func.count()).select_from(models.User)) == 0:
             if settings.bootstrap_admin_password:

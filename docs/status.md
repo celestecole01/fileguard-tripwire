@@ -12,13 +12,14 @@ checked on Windows or Linux, the frontend has not been built, and the Docker ima
 | Agent: ransomware detector, entropy, correlation, risk, explainer | Implemented, not executed |
 | Agent: canaries, local audit chain, CLI | Implemented, not executed |
 | Backend: auth, RBAC, ingestion, incidents, metrics, policies, audit | Implemented, not executed |
+| Backend: Alembic migrations, `dbtools` (migrate, status, adopt) | Implemented, not executed; PostgreSQL never exercised |
 | Dashboard | Implemented, not built or run |
 | Scripts: simulator, evaluation, benchmark | Implemented, not executed |
-| Tests (agent, backend, end-to-end, simulation) | Written, not executed |
+| Tests (agent, backend, end-to-end, simulation, migrations) | Written, not executed |
 | Docker Compose and Dockerfiles | Written, not built |
 | Optional: Sysmon or auditd integration, canary read detection | Not implemented |
 | Optional: Isolation Forest anomaly module | Not implemented |
-| Alembic migrations, `package-lock.json` | Intentionally not created |
+| `package-lock.json` | Intentionally not created |
 
 ## Fixed after review (fixes are also unexecuted)
 
@@ -42,6 +43,10 @@ checked on Windows or Linux, the frontend has not been built, and the Docker ima
   no signing key exists to configure. A `SECRET_KEY` left in an environment is ignored. The backend no longer logs the
   misleading 'ephemeral key' warning. No other module was found to read it; the existing test suite would expose a
   missed reference at startup.
+- **Database migrations** replace `create_all()`. The backend refuses to start unless the database is at the latest
+  revision, and the container migrates before serving. A database created by the old startup must be adopted with
+  `python -m app.dbtools adopt --confirm-backup`, which verifies the schema first. See `docs/database.md`. Tests:
+  `tests/test_migrations.py`, `tests/test_dbtools.py`.
 
 ## Known issues still open
 
@@ -49,12 +54,12 @@ checked on Windows or Linux, the frontend has not been built, and the Docker ima
 2. **Policies stored in the backend are not pulled by agents.** Agents read their local YAML policy.
 3. **Central file records exist only for files that produced events.** The dashboard cannot show untouched files or canaries.
 4. **Rate limits are in memory and per process,** so they are not shared between multiple server workers.
-5. **Schema is created with `create_all`;** there are no migrations.
 
 ## Testing strategy
 
 - Agent unit tests use temporary directories and isolated state; run them from `agent/`.
-- Backend tests run the real app on a throwaway SQLite database, with limiters reset between tests.
+- Backend tests run the real app on a throwaway SQLite database built through the migrations, with limiters reset
+  between tests.
 - The end-to-end test drives the real agent pipeline into the real backend and queries the results over the API.
 - Simulation tests run the simulator as a subprocess and check its safety guarantees, the evaluation maths, and that a
   simulated mass rename is detected by the agent.
@@ -67,6 +72,8 @@ checked on Windows or Linux, the frontend has not been built, and the Docker ima
 - [ ] `cd agent && pytest -v` passes on Windows 11
 - [ ] `pytest tests -v` (repository root) passes on Ubuntu and on Windows 11
 - [ ] `pytest --cov` runs for both suites; record the coverage figures
+- [ ] `tests/test_migrations.py` drift test passes (the baseline matches the models)
+- [ ] Migrate an empty PostgreSQL database and confirm the schema; repeat `adopt` on a PostgreSQL database built by the old startup
 - [ ] `docker compose up --build` starts all three services healthy
 - [ ] Dashboard login works and every page loads against real data
 - [ ] From two different browsers or machines, failed logins through the dashboard are limited separately

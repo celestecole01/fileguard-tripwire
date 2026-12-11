@@ -1,6 +1,7 @@
 """Fixtures for backend API, end-to-end and simulation tests.
 
 The environment is configured BEFORE the backend is imported because settings are read at import time.
+The test database is built through the Alembic migrations, exactly as a real deployment builds it.
 Install both agent and backend requirements to run these tests.
 """
 from __future__ import annotations
@@ -22,7 +23,9 @@ os.environ["BOOTSTRAP_ADMIN_USER"] = ADMIN_USER
 os.environ["BOOTSTRAP_ADMIN_PASSWORD"] = ADMIN_PASSWORD
 sys.path[:0] = [str(ROOT / "backend"), str(ROOT / "agent")]
 
+import sqlalchemy as sa  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+from app import dbtools  # noqa: E402
 from app.database import Base, engine  # noqa: E402
 from app.dependencies import ingest_limiter, login_limiter  # noqa: E402
 from app.main import app  # noqa: E402
@@ -37,6 +40,9 @@ def _reset_rate_limiters():
 @pytest.fixture
 def client():
     Base.metadata.drop_all(engine)
+    with engine.begin() as conn:
+        conn.execute(sa.text("DROP TABLE IF EXISTS alembic_version"))
+    dbtools.migrate()
     with TestClient(app) as c:
         yield c
 

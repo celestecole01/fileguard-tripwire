@@ -1,26 +1,16 @@
 """Alembic baseline: fresh install, schema parity with the ORM models, and adoption of a create_all() database."""
 from __future__ import annotations
-from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
 from alembic import command
 from alembic.autogenerate import compare_metadata
-from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
 
 from app import models  # noqa: F401
 from app.database import Base
-
-BACKEND = Path(__file__).resolve().parents[1] / "backend"
-
-
-def _cfg(url: str) -> Config:
-    cfg = Config(str(BACKEND / "alembic.ini"))
-    cfg.set_main_option("script_location", str(BACKEND / "migrations"))
-    cfg.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
-    return cfg
+from app.dbtools import alembic_config as _cfg
 
 
 @pytest.fixture
