@@ -1,0 +1,53 @@
+# Normal deployment: agents run on the HOST and report to this stack. No agent service is defined here
+# because a container cannot see the host filesystem unless you mount it explicitly.
+services:
+  db:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fileguard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: fileguard
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]            # no published port: PostgreSQL is not reachable from the host or LAN
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fileguard -d fileguard"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg2://fileguard:${POSTGRES_PASSWORD}@db:5432/fileguard
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      ENROLLMENT_KEY: ${ENROLLMENT_KEY:?set ENROLLMENT_KEY in .env}
+      BOOTSTRAP_ADMIN_USER: ${BOOTSTRAP_ADMIN_USER:-admin}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?set BOOTSTRAP_ADMIN_PASSWORD in .env}
+      CORS_ORIGINS: http://localhost:5173
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"                 # agents on the LAN post events here; put TLS in front for real LAN use
+    networks: [internal, web]
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "5173:8080"
+    networks: [web]
+
+networks:
+  internal:
+    internal: true                  # db <-> backend only, no outside route
+  web: {}
+
+volumes:
+  pgdata: {}

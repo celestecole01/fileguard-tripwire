@@ -1,0 +1,16 @@
+.env
+*.key
+agent_token
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.coverage
+node_modules/
+dist/
+*.db
+data/baselines/*
+data/events/*
+data/reports/*
+data/simulation_workspace/*
+!data/**/.gitkeep

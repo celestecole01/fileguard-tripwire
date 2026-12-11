@@ -1,0 +1,46 @@
+version: 1
+roots:
+  - path: ./data/simulation_workspace
+    recursive: true
+    level: standard        # standard | high | critical | readonly
+    canary: true
+exclusions: ["*.tmp", "*.swp", "~$*", ".git/**", "__pycache__/**", ".sim_record.json"]
+hashing:
+  chunk_size: 1048576
+  max_retries: 3
+  max_file_size_mb: 4096
+monitoring:
+  debounce_seconds: 1.0
+  reconcile_interval_seconds: 300
+  follow_symlinks: false
+detection:
+  window_seconds: 30
+  mass_modify_files: 10
+  mass_modify_dirs: 2
+  mass_rename_files: 8
+  mass_delete_files: 5
+  entropy_threshold: 7.5
+  entropy_delta: 1.5
+  entropy_sample_bytes: 1048576
+  alert_cooldown_seconds: 60
+  known_extensions: [txt, md, csv, pdf, docx, xlsx, pptx, py, json, yaml, png, jpg]
+risk:
+  weights:
+    unauthorized_modification: 15
+    extension_change: 20
+    entropy_increase: 20
+    mass_modification: 25
+    mass_rename: 30
+    mass_deletion: 35
+    critical_file_modification: 40
+    canary_modification: 80
+    canary_deletion: 90
+  severity: {low: 0, medium: 30, high: 60, critical: 85}
+  max_score: 100
+canary:
+  enabled: true
+  severity_override: null
+  names: [Department_Records.docx, Project_Backup.xlsx, Lab_Configuration.txt, Research_Notes.pdf, Accounts_Archive.csv]
+queue:
+  max_events: 50000
+  retention_days: 30

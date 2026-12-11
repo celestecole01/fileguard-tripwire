@@ -1,0 +1,23 @@
+[Unit]
+Description=FileGuard endpoint agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=fileguard
+WorkingDirectory=/opt/fileguard-tripwire
+Environment=FILEGUARD_HOME=/var/lib/fileguard
+Environment=FILEGUARD_POLICY=/etc/fileguard/policy.yaml
+EnvironmentFile=-/etc/fileguard/agent.env
+ExecStart=/opt/fileguard-tripwire/.venv/bin/fileguard watch
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+ReadWritePaths=/var/lib/fileguard
+
+[Install]
+WantedBy=multi-user.target
