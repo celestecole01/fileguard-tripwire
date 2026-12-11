@@ -3,13 +3,12 @@ import { api } from "../api/client.js";
 import { useApi } from "../api/useApi.js";
 import { hasRole } from "../roles.js";
 import { formatDate } from "../utils.js";
-import { StatusBadge } from "./Badge.jsx";
 import { Empty, ErrorNote, Panel } from "./Feedback.jsx";
 
 const field = "w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-sm";
 
 // Records administrator requests (scan, baseline verification, baseline approval). The backend stores and audits
-// the request; endpoints do not yet execute remote jobs, so the actual action is still taken with the agent CLI.
+// the request; endpoints do not execute remote jobs, so the actual action is still taken with the agent CLI.
 export default function MonitoringControls({ session, agents }) {
   const admin = hasRole(session, "admin");
   const [agentId, setAgentId] = useState("");
@@ -23,7 +22,9 @@ export default function MonitoringControls({ session, agents }) {
   async function submit(kind) {
     if (
       kind === "approve" &&
-      !window.confirm("Request approval of the current file state as the trusted baseline? Review the changes first.")
+      !window.confirm(
+        "Record a baseline approval request for audit only? This does not change the trusted baseline. Review the changes before approving them locally."
+      )
     ) {
       return;
     }
@@ -48,8 +49,12 @@ export default function MonitoringControls({ session, agents }) {
 
   const btn = "rounded bg-slate-700 px-3 py-1 text-sm hover:bg-slate-600 disabled:opacity-40";
   return (
-    <Panel title="Monitoring controls">
-      {!admin && <p className="mb-3 text-sm text-slate-400">Administrator role required to request actions.</p>}
+    <Panel title="Monitoring requests (record only)">
+      <p className="mb-3 text-sm text-slate-300">
+        The dashboard records these requests for audit only. It does not run scans, verify manifests, or change trusted
+        baselines on endpoints. To perform an action, use the FileGuard CLI on the endpoint.
+      </p>
+      {!admin && <p className="mb-3 text-sm text-slate-400">Administrator role required to record requests.</p>}
       <div className="grid gap-3 md:grid-cols-2">
         <label className="text-xs">
           Endpoint
@@ -73,24 +78,24 @@ export default function MonitoringControls({ session, agents }) {
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className={btn} disabled={!admin || busy} onClick={() => submit("scan")}>
-          Request scan
+          Record scan request
         </button>
         <button type="button" className={btn} disabled={!admin || busy} onClick={() => submit("verify")}>
-          Request baseline verification
+          Record baseline verification request
         </button>
         <button type="button" className={btn} disabled={!admin || busy || !reason.trim()} onClick={() => submit("approve")}>
-          Request baseline approval
+          Record baseline approval request
         </button>
       </div>
       <div className="mt-3 space-y-2">
         <ErrorNote error={error} />
         {result && (
           <p className="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm">
-            Job #{result.job_id} {String(result.status).toLowerCase()}. {result.note}
+            Request #{result.job_id} recorded for audit. No endpoint action was performed.
           </p>
         )}
       </div>
-      <h3 className="mb-1 mt-4 text-xs font-semibold uppercase text-slate-400">Recent requests</h3>
+      <h3 className="mb-1 mt-4 text-xs font-semibold uppercase text-slate-400">Recent recorded requests</h3>
       {jobs.data && jobs.data.items.length === 0 ? (
         <Empty>No requests recorded.</Empty>
       ) : (
@@ -99,7 +104,6 @@ export default function MonitoringControls({ session, agents }) {
             <li key={j.id} className="flex items-center gap-3 py-1">
               <span className="w-10 text-slate-400">#{j.id}</span>
               <span>{j.job_type.replaceAll("_", " ")}</span>
-              <StatusBadge status={j.status} />
               <span className="ml-auto text-xs text-slate-400">
                 {j.requested_by} \u00b7 {formatDate(j.created)}
               </span>
